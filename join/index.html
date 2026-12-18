@@ -18,17 +18,22 @@
   <style>
     /* An invite link from the Ours app: https://getours.site/join?code=OURS-XXXXXX (and the old
        /join/OURS-XXXXXX). With Ours installed the phone opens the app instead of this page
-       (Universal Links, /.well-known/apple-app-site-association). Nothing is stored here. */
+       (Universal Links, /.well-known/apple-app-site-association). Nothing is stored here.
+       1.0.3 b38: inside an app's own browser (Snapchat, Instagram, TikTok, Facebook, Messenger)
+       the link never reaches Ours, and ours:// does nothing there either (Owen, 25 Oct, 15 Nov,
+       13 Dec). There the page leads with the code: copy it, open Ours, paste it; or move to Safari. */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
       --cream: #faf7f2; --warm-white: #fff9f4; --ink: #1a1612; --muted: #6b6460;
       --accent: #c9705a; --border: #e8e0d8; --store-bg: #000; --store-ink: #fff;
+      --tint: #f4e7df;
     }
     @media (prefers-color-scheme: dark) {
       /* The site has no dark mode elsewhere; these follow the app's dark Rose. */
       :root {
         --cream: #1b1513; --warm-white: #2e2824; --ink: #f3e6df; --muted: #bfa79c;
         --accent: #e0856f; --border: #4d423e; --store-bg: #fff; --store-ink: #000;
+        --tint: #3a2c27;
       }
     }
     html { background: var(--cream); }
@@ -49,12 +54,27 @@
       padding: 20px 16px; display: grid; gap: 12px; justify-items: center;
     }
     .label { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.18em; color: var(--muted); }
-    .code { font-weight: 500; font-size: 2rem; letter-spacing: 0.08em; user-select: all; -webkit-user-select: all; }
+    .code { font-weight: 500; font-size: clamp(1.4rem, 8.5vw, 2rem); letter-spacing: 0.08em; white-space: nowrap; user-select: all; -webkit-user-select: all; }
     .copy {
       font: inherit; font-size: 0.9rem; font-weight: 500; color: var(--accent); background: transparent;
       border: 1.5px solid var(--accent); border-radius: 999px; padding: 6px 20px; cursor: pointer; min-height: 36px;
     }
-    .how { font-size: 0.95rem; color: var(--muted); max-width: 32ch; }
+    /* In an app's browser the Copy button is the main action: filled, wide. */
+    .inapp .copy { color: var(--cream); background: var(--accent); width: 100%; max-width: 260px; min-height: 48px; font-size: 1rem; }
+    .how { font-size: 0.95rem; color: var(--muted); max-width: 34ch; }
+    .how b, .steps b, .safari b { font-weight: 500; color: var(--ink); }
+    .steps { width: 100%; list-style: none; display: grid; gap: 10px; text-align: left; counter-reset: s; }
+    .steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 0.95rem; color: var(--muted); counter-increment: s; }
+    .steps li::before {
+      content: counter(s); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 500; font-size: 0.85rem; color: var(--accent); border: 1.5px solid var(--accent);
+    }
+    .steps .sub { display: block; margin-top: 4px; }
+    .safari {
+      width: 100%; text-align: left; background: var(--tint); border-radius: 16px; padding: 14px 16px;
+      font-size: 0.9rem; color: var(--muted); display: grid; gap: 6px;
+    }
+    .safari .t { font-size: 0.72rem; font-weight: 500; letter-spacing: 0.18em; color: var(--muted); }
     .store {
       display: inline-flex; align-items: center; gap: 10px; background: var(--store-bg); color: var(--store-ink);
       border-radius: 12px; padding: 9px 18px 9px 14px; text-decoration: none;
@@ -63,8 +83,9 @@
     .store .logo { font-size: 1.7rem; line-height: 1; }
     .store small { display: block; font-size: 0.66rem; line-height: 1; text-align: left; }
     .store b { display: block; font-size: 1.25rem; font-weight: 600; line-height: 1.15; text-align: left; }
+    .nostore { font-size: 0.85rem; color: var(--muted); margin-top: -12px; }
     .open { font-size: 0.95rem; font-weight: 500; color: var(--accent); }
-    .stuck { font-size: 0.95rem; color: var(--muted); max-width: 32ch; }
+    .stuck { font-size: 0.95rem; color: var(--muted); max-width: 34ch; }
     .bad { color: var(--muted); font-size: 1rem; max-width: 30ch; }
     [hidden] { display: none !important; }
     footer { margin-top: auto; padding-top: 40px; font-size: 0.8rem; color: var(--muted); }
@@ -83,16 +104,37 @@
         <div class="code" id="code"></div>
         <button class="copy" id="copy" type="button">Copy code</button>
       </div>
-      <p class="how">Once Ours is installed, tap your invite link again, or enter this code in Settings&nbsp;›&nbsp;Account&nbsp;&amp;&nbsp;Profile&nbsp;›&nbsp;Partner&nbsp;link.</p>
+
+      <!-- Safari and every browser that is not an app's own: unchanged path (store, Open it),
+           only the line on where to enter the code now names the first screen too. -->
+      <p class="how" id="how">Once Ours is installed, tap your invite link again. Or open Ours and enter this code: new to Ours, tap <b>My partner invited me</b>; already on Ours, go to <b>Settings › Account&nbsp;&amp;&nbsp;Profile › Partner&nbsp;link</b>.</p>
+
+      <!-- Inside an app's own browser: copy, then open Ours and paste. -->
+      <ol class="steps" id="steps" hidden>
+        <li><span><b>Copy your code</b> with the button above.</span></li>
+        <li><span><b>Open Ours and paste it.</b>
+          <span class="sub">New to Ours: on the first screen tap <b>My partner invited me</b>, then paste it under <b>Or type the code</b>.</span>
+          <span class="sub">Already on Ours: <b>Settings › Account&nbsp;&amp;&nbsp;Profile › Partner&nbsp;link</b>.</span>
+        </span></li>
+      </ol>
+
       <a class="store" href="https://apps.apple.com/app/id6795591395">
         <span class="logo" aria-hidden="true"></span>
         <span><small>Download on the</small><b>App Store</b></span>
       </a>
-      <!-- In-app browsers (Instagram and others) don't open Universal Links: this is the way out.
-           Many of them also drop ours:// without a word (25 Oct, Owen: "Open it does nothing"),
-           so the tap copies the code first and says what to do if Ours did not open. -->
+      <p class="nostore" id="nostore" hidden>No Ours yet? If the App Store doesn't open from here, search for “Ours” in the App Store.</p>
+
+      <div class="safari" id="safari" hidden role="note">
+        <div class="t">OR OPEN THIS PAGE IN SAFARI</div>
+        <div><span id="where">This page is open inside another app</span>, so it can't open Ours by itself. <span id="menu">Tap <b>⋯</b> or the share button, then <b>Open in browser</b>.</span> In Safari, tap <b>Already have Ours? Open it</b>.</div>
+      </div>
+
+      <!-- Safari: the page itself is on getours.site, so a tap on a getours.site link stays in
+           Safari (Apple: same-domain taps keep the browser), which is why this is ours://.
+           Many in-app browsers drop ours:// without a word, so the tap copies the code first and
+           says what to do if Ours did not open. Hidden inside a known in-app browser. -->
       <a class="open" id="open" href="ours://join">Already have Ours? Open it</a>
-      <p class="stuck" id="stuck" hidden role="status">If Ours didn't open: your code is copied. Open Ours and paste it in Settings&nbsp;›&nbsp;Account&nbsp;&amp;&nbsp;Profile&nbsp;›&nbsp;Partner&nbsp;link. Or open this page in Safari and tap Open it again.</p>
+      <p class="stuck" id="stuck" hidden role="status">If Ours didn't open: your code is copied. Open Ours and paste it: new to Ours, tap My partner invited me; already on Ours, Settings › Account&nbsp;&amp;&nbsp;Profile › Partner&nbsp;link.</p>
     </section>
 
     <section id="bad" hidden style="display:grid;gap:22px;justify-items:center">
@@ -119,36 +161,85 @@
         document.getElementById('bad').hidden = false;
         return;
       }
-      document.getElementById('ok').hidden = false;
-      document.getElementById('code').textContent = code;
+      var $ = function (id) { return document.getElementById(id); };
+      $('ok').hidden = false;
+      $('code').textContent = code;
+
+      // Which app's own browser this is, from the user agent only (read here, never sent or kept).
+      // Tokens as reported by in-app-browser detectors (not documented by the apps): Snapchat
+      // "Snapchat", Instagram "Instagram", Facebook "FBAN/FBAV/FB_IAB", Messenger "Messenger",
+      // TikTok "musical_ly/BytedanceWebview". WhatsApp and iMessage hand links to the phone,
+      // so they get the normal page. #inapp shows this view in any browser (for testing).
+      var ua = navigator.userAgent || '';
+      var app = null;
+      if (/Snapchat/i.test(ua)) app = 'Snapchat';
+      else if (/Instagram/i.test(ua)) app = 'Instagram';
+      else if (/Messenger|MessengerForiOS/i.test(ua)) app = 'Messenger';
+      else if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) app = 'Facebook';
+      else if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) app = 'TikTok';
+      var inApp = !!app || location.hash === '#inapp';
+      if (inApp) {
+        document.body.classList.add('inapp');
+        $('how').hidden = true;
+        $('open').hidden = true;
+        $('steps').hidden = false;
+        $('nostore').hidden = false;
+        $('safari').hidden = false;
+        if (app) $('where').textContent = 'This page is open inside ' + app;
+        // Menu wording: Snapchat as Owen saw it (13 Dec 2026); Instagram as reported. Others keep
+        // the general line, since their wording differs per version.
+        if (app === 'Snapchat' || app === 'Instagram') {
+          $('menu').innerHTML = 'Tap <b>⋯</b> at the top, then <b>Open in external browser</b>.';
+        }
+      }
+
+      function copyText(done, fail) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(done, function () { legacyCopy() ? done() : fail(); });
+        } else {
+          legacyCopy() ? done() : fail();
+        }
+      }
+      // Older in-app web views have no navigator.clipboard: a hidden text field and execCommand.
+      function legacyCopy() {
+        try {
+          var t = document.createElement('textarea');
+          t.value = code; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+          document.body.appendChild(t); t.select(); t.setSelectionRange(0, code.length);
+          var ok = document.execCommand('copy');
+          document.body.removeChild(t);
+          return ok;
+        } catch (e) { return false; }
+      }
+      function selectCode() {
+        var r = document.createRange();
+        r.selectNodeContents($('code'));
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      }
+
       var appLink = 'ours://join?code=' + encodeURIComponent(code);
-      var open = document.getElementById('open');
+      var open = $('open');
       open.href = appLink;
       // Copy while the tap still counts as the person's own (the clipboard needs that), then
       // leave for the app. When Ours opens, this page goes to the background; still showing
       // 1.5 s later means the browser dropped the link, so say what to do instead.
       open.addEventListener('click', function (e) {
         e.preventDefault();
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(function () {});
+        copyText(function () {}, function () {});
         location.href = appLink;
         setTimeout(function () {
-          if (document.visibilityState === 'visible') document.getElementById('stuck').hidden = false;
+          if (document.visibilityState === 'visible') $('stuck').hidden = false;
         }, 1500);
       });
-      var btn = document.getElementById('copy');
+
+      var btn = $('copy');
+      var label = btn.textContent;
       btn.addEventListener('click', function () {
-        function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy code'; }, 2000); }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code).then(done, function () { selectCode(); });
-        } else {
-          selectCode();
-        }
+        copyText(function () {
+          btn.textContent = inApp ? 'Copied. Now open Ours' : 'Copied';
+          setTimeout(function () { btn.textContent = label; }, inApp ? 4000 : 2000);
+        }, selectCode);
       });
-      function selectCode() {
-        var r = document.createRange();
-        r.selectNodeContents(document.getElementById('code'));
-        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
-      }
     })();
   </script>
 </body>
